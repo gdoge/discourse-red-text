@@ -1,6 +1,7 @@
 import { withPluginApi } from "discourse/lib/plugin-api";
 
-const ALIEXPRESS_REGEX = /\baliexpress\b/gi;
+// Non-global regex used only for testing whether a node contains the word.
+const ALIEXPRESS_TEST = /\baliexpress\b/i;
 
 /**
  * Walks all text nodes inside an element and wraps any occurrence of
@@ -14,18 +15,16 @@ function highlightAliexpress(element) {
     NodeFilter.SHOW_TEXT,
     {
       acceptNode(node) {
-        // Skip text inside script / style tags and our own highlight spans.
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         const tag = parent.tagName.toUpperCase();
         if (tag === "SCRIPT" || tag === "STYLE") return NodeFilter.FILTER_REJECT;
         if (parent.classList.contains("aliexpress-highlight"))
           return NodeFilter.FILTER_REJECT;
-        if (ALIEXPRESS_REGEX.test(node.nodeValue)) {
-          ALIEXPRESS_REGEX.lastIndex = 0; // reset after test()
-          return NodeFilter.FILTER_ACCEPT;
-        }
-        return NodeFilter.FILTER_SKIP;
+        // Use the non-global regex for the test — no lastIndex side-effects.
+        return ALIEXPRESS_TEST.test(node.nodeValue)
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP;
       },
     }
   );
@@ -38,29 +37,25 @@ function highlightAliexpress(element) {
 
   nodesToProcess.forEach((textNode) => {
     const fragment = document.createDocumentFragment();
+    // Create a fresh global regex per node to avoid any shared lastIndex state.
+    const regex = /\baliexpress\b/gi;
+    const text = textNode.nodeValue;
     let lastIndex = 0;
     let match;
 
-    ALIEXPRESS_REGEX.lastIndex = 0;
-    const text = textNode.nodeValue;
-
-    while ((match = ALIEXPRESS_REGEX.exec(text)) !== null) {
-      // Text before the match
+    while ((match = regex.exec(text)) !== null) {
       if (match.index > lastIndex) {
         fragment.appendChild(
           document.createTextNode(text.slice(lastIndex, match.index))
         );
       }
-      // The highlighted word
       const span = document.createElement("span");
       span.className = "aliexpress-highlight";
       span.textContent = match[0];
       fragment.appendChild(span);
-
-      lastIndex = ALIEXPRESS_REGEX.lastIndex;
+      lastIndex = regex.lastIndex;
     }
 
-    // Remaining text after the last match
     if (lastIndex < text.length) {
       fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
     }
