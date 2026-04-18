@@ -1,0 +1,9 @@
+/*
+ * red-text plugin
+ * Makes every mention of "AliExpress" stand out in red.
+ */
+
+.aliexpress-highlight {
+  color: #e00;        /* bright red, visible on both light & dark themes */
+  font-weight: inherit;
+}
